@@ -80,6 +80,7 @@ impl Default for AnimationConfig {
     }
 }
 
+#[allow(dead_code)]
 pub trait Animation {
     fn name(&self) -> &'static str;
     fn description(&self) -> &'static str;
