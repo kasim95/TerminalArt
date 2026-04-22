@@ -1,0 +1,18 @@
+[package]
+name = "terminal-art"
+version = "0.1.0"
+edition = "2021"
+description = "Beautiful terminal animations for your terminal"
+authors = ["Terminal Art Contributors"]
+license = "MIT"
+readme = "README.md"
+keywords = ["terminal", "animation", "art", "cli", "ascii"]
+
+[[bin]]
+name = "terminal-art"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.27"
+rand = "0.8"
