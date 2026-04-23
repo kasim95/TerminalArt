@@ -14,6 +14,7 @@ struct SnakeGame {
     gh: usize,
     pos_history: VecDeque<(usize, usize)>,
     stuck_timer: u32,
+    random_escape_remaining: u32,
 }
 
 pub struct Snake {
@@ -24,7 +25,7 @@ pub struct Snake {
 impl Snake {
     pub fn new() -> Self {
         Snake {
-            game: SnakeGame { body: VecDeque::new(), dir: (1, 0), apple: (10, 10), score: 0, growing: 0, reset_timer: 0, gw: 0, gh: 0, pos_history: VecDeque::new(), stuck_timer: 0 },
+            game: SnakeGame { body: VecDeque::new(), dir: (1, 0), apple: (10, 10), score: 0, growing: 0, reset_timer: 0, gw: 0, gh: 0, pos_history: VecDeque::new(), stuck_timer: 0, random_escape_remaining: 0 },
             tick: 0,
         }
     }
@@ -47,7 +48,7 @@ impl Snake {
         self.game.dir = (1, 0);
         self.game.apple = Self::place_apple(&self.game.body, w, h);
         self.game.score = 0; self.game.growing = 0; self.game.reset_timer = 0;
-        self.game.pos_history.clear(); self.game.stuck_timer = 0;
+        self.game.pos_history.clear(); self.game.stuck_timer = 0; self.game.random_escape_remaining = 0;
     }
 }
 
@@ -90,20 +91,32 @@ impl Animation for Snake {
             if score > best_score { best_score = score; best_dir = (dx, dy); found = true; }
         }
 
-        // Detect repeating position cycles: if recent head positions show a 4-cycle or 6-cycle loop
+        // Detect repeating cycles in head positions (2-cycle, 3-cycle, or 4-cycle)
         let ph = &self.game.pos_history;
-        let in_loop = ph.len() >= 8 && (
-            (ph[0] == ph[4] && ph[1] == ph[5] && ph[2] == ph[6]) ||
-            (ph[0] == ph[6] && ph[1] == ph[7])
-        );
-        if in_loop { self.game.stuck_timer = self.game.stuck_timer.saturating_add(1); }
+        let in_loop =
+            (ph.len() >= 4 && ph[0] == ph[2] && ph[1] == ph[3]) ||         // 2-cycle A-B-A-B
+            (ph.len() >= 6 && ph[0] == ph[3] && ph[1] == ph[4]) ||         // 3-cycle
+            (ph.len() >= 8 && ph[0] == ph[4] && ph[1] == ph[5]);           // 4-cycle
+        if in_loop {
+            self.game.stuck_timer = self.game.stuck_timer.saturating_add(1);
+        } else {
+            self.game.stuck_timer = self.game.stuck_timer.saturating_sub(1);
+        }
 
-        // Break out of loops with random direction injection
-        if self.game.stuck_timer >= 3 && !valid_dirs.is_empty() && rng.gen_bool(0.75) {
+        // Threshold = 1: break out as soon as a cycle is confirmed
+        if self.game.stuck_timer >= 1 && !valid_dirs.is_empty() && rng.gen_bool(0.82) {
             best_dir = valid_dirs[rng.gen_range(0..valid_dirs.len())];
             found = true;
             self.game.stuck_timer = 0;
+            self.game.random_escape_remaining = 8;  // keep injecting randomness for 8 more moves
             self.game.pos_history.clear();
+        } else if self.game.random_escape_remaining > 0 && !valid_dirs.is_empty() {
+            // Continue with partial randomness to fully break out of the stuck region
+            if rng.gen_bool(0.38) {
+                best_dir = valid_dirs[rng.gen_range(0..valid_dirs.len())];
+                found = true;
+            }
+            self.game.random_escape_remaining -= 1;
         }
 
         if !found {
@@ -126,6 +139,7 @@ impl Animation for Snake {
             self.game.growing += 3; self.game.score += 1;
             self.game.apple = Self::place_apple(&self.game.body, gw, gh);
             self.game.stuck_timer = 0;
+            self.game.random_escape_remaining = 0;
             self.game.pos_history.clear();
         }
         self.game.body.push_front(new_head);

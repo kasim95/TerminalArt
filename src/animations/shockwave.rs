@@ -28,8 +28,8 @@ impl Shockwave {
 
 impl Animation for Shockwave {
     fn name(&self) -> &'static str { "shockwave" }
-    fn description(&self) -> &'static str { "💥 Bass drop shockwaves — concentric expanding rings" }
-    fn extra_help(&self) -> &'static str { "  No extra arguments. Feel the bass!" }
+    fn description(&self) -> &'static str { "💥 Shockwaves — concentric expanding rings" }
+    fn extra_help(&self) -> &'static str { "  No extra arguments." }
 
     fn update(&mut self, _frame: u64, width: u16, height: u16, _config: &AnimationConfig) {
         if width == 0 || height == 0 { return; }

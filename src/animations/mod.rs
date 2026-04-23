@@ -129,11 +129,6 @@ pub fn get_registry() -> Vec<AnimationEntry> {
             extra_help: "  --pet-type <cat|dog|bunny|pikachu>  Type of pet (default: cat)\n  --pet-name <NAME>                  Your pet's name (default: Pixel)",
         },
         AnimationEntry {
-            name: "pikachu",
-            description: "⚡ Pikachu with animated lightning bolts",
-            extra_help: "  No extra arguments. Pika pika!",
-        },
-        AnimationEntry {
             name: "matrix",
             description: "💻 The Matrix digital rain — follow the white rabbit",
             extra_help: "  --charset <ascii|katakana|binary|mixed>  Character set (default: katakana)",
@@ -210,8 +205,8 @@ pub fn get_registry() -> Vec<AnimationEntry> {
         },
         AnimationEntry {
             name: "shockwave",
-            description: "💥 Bass drop shockwaves — concentric expanding rings",
-            extra_help: "  No extra arguments. Feel the bass!",
+            description: "💥 Shockwaves — concentric expanding rings",
+            extra_help: "  No extra arguments.",
         },
         AnimationEntry { name: "aegis",    description: "🛡️  Glowing Aegis — pulsing shield relic with embers",              extra_help: "  No extra arguments. Bask in its glow." },
         AnimationEntry { name: "breakout", description: "🧱 Breakout — autonomous Breakout-style ball game",                   extra_help: "  No extra arguments. Watch it play itself!" },

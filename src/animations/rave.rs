@@ -7,11 +7,19 @@ struct Note {
     ch: char, color: Color, life: u8,
 }
 
+struct CrowdMember {
+    x: usize,
+    y_base: usize,
+    phase_offset: u64,
+}
+
 pub struct Rave {
     phase: u64,
     eq_bars: Vec<f64>,
     eq_vel: Vec<f64>,
     notes: Vec<Note>,
+    crowd: Vec<CrowdMember>,
+    crowd_size: (usize, usize),
 }
 
 fn hsv(h: f64, s: f64, v: f64) -> Color {
@@ -38,6 +46,8 @@ impl Rave {
             eq_bars: (0..eq_count).map(|_| rng.gen_range(0.1..0.7)).collect(),
             eq_vel: vec![0.0; eq_count],
             notes: Vec::new(),
+            crowd: Vec::new(),
+            crowd_size: (0, 0),
         }
     }
 }
@@ -51,6 +61,25 @@ impl Animation for Rave {
         if width == 0 || height == 0 { return; }
         let mut rng = rand::thread_rng();
         self.phase += 1;
+
+        // Re-init crowd when terminal size changes
+        let new_size = (width as usize, height as usize);
+        if self.crowd_size != new_size {
+            self.crowd_size = new_size;
+            let (w, h) = new_size;
+            let count = (30 + w / 3).min(80);
+            let booth_bottom = (h as f64 * 0.52) as usize;
+            let eq_top = (h as f64 * 0.82) as usize;
+            self.crowd = (0..count).map(|_| CrowdMember {
+                x: rng.gen_range(2..w.saturating_sub(2)),
+                y_base: if booth_bottom + 3 < eq_top {
+                    rng.gen_range(booth_bottom + 1..eq_top.saturating_sub(2))
+                } else {
+                    booth_bottom + 1
+                },
+                phase_offset: rng.gen_range(0..16),
+            }).collect();
+        }
 
         let beat = self.phase % 8 == 0;
         let bass_beat = self.phase % 16 == 0;
@@ -262,50 +291,33 @@ impl Animation for Rave {
             }
         }
 
-        // ── Crowd (two rows of headbanging people) ───────────────────────
-        let person_spacing = 5usize;
-        let num_people = w / person_spacing;
-        let crowd_y_positions = [
-            ((h as f64 * 0.54) as usize),
-            ((h as f64 * 0.70) as usize),
-        ];
+        // ── Crowd (random scattered headbanging people) ──────────────────
+        for member in &self.crowd {
+            let cx = member.x;
+            let crowd_y = member.y_base;
+            if crowd_y + 2 >= h || cx == 0 || cx + 1 >= w { continue; }
+            let person_phase = (self.phase + member.phase_offset) / 5;
+            let hb = person_phase % 3;
+            let hue = (member.x as f64 / w as f64 * 300.0 + self.phase as f64 * 2.0) % 360.0;
+            let pc = hsv(hue, 0.85, 1.0);
 
-        for (row_num, &crowd_y) in crowd_y_positions.iter().enumerate() {
-            if crowd_y + 2 >= h { continue; }
-            for pi in 0..num_people {
-                let base_x = pi * person_spacing;
-                // Staggered headbang phase per person and row
-                let person_phase = (self.phase + pi as u64 * 3 + row_num as u64 * 11) / 5;
-                let hb = person_phase % 3;
-                let hue = (pi as f64 / num_people as f64 * 300.0 + self.phase as f64 * 2.0 + row_num as f64 * 120.0) % 360.0;
-                let pc = hsv(hue, 0.85, 1.0);
-                let cx = base_x + 2;
+            let (la, ra) = match hb {
+                0 => ('\\', '/'),
+                1 => ('_', '_'),
+                _ => ('/', '\\'),
+            };
+            let bg0 = frame[crowd_y][cx].bg;
+            frame[crowd_y][cx - 1] = Cell { ch: la, fg: pc, bg: bg0 };
+            frame[crowd_y][cx]     = Cell { ch: 'o', fg: pc, bg: bg0 };
+            frame[crowd_y][cx + 1] = Cell { ch: ra, fg: pc, bg: bg0 };
 
-                // Head row: frame 0 = \o/, frame 1 = _o_, frame 2 = /o\
-                let (la, ra) = match hb {
-                    0 => ('\\', '/'),
-                    1 => ('_', '_'),
-                    _ => ('/', '\\'),
-                };
-                let bg0 = if crowd_y < h && cx < w { frame[crowd_y][cx].bg } else { Color::Rgb { r: 4, g: 0, b: 12 } };
-                if cx > 0 && cx - 1 < w { frame[crowd_y][cx - 1] = Cell { ch: la, fg: pc, bg: bg0 }; }
-                if cx < w { frame[crowd_y][cx] = Cell { ch: 'o', fg: pc, bg: bg0 }; }
-                if cx + 1 < w { frame[crowd_y][cx + 1] = Cell { ch: ra, fg: pc, bg: bg0 }; }
+            let bg1 = frame[crowd_y + 1][cx].bg;
+            frame[crowd_y + 1][cx] = Cell { ch: '|', fg: pc, bg: bg1 };
 
-                // Body row
-                if crowd_y + 1 < h && cx < w {
-                    let bg1 = frame[crowd_y + 1][cx].bg;
-                    frame[crowd_y + 1][cx] = Cell { ch: '|', fg: pc, bg: bg1 };
-                }
-
-                // Feet row
-                if crowd_y + 2 < h {
-                    let bg2l = if cx > 0 && cx - 1 < w { frame[crowd_y + 2][cx - 1].bg } else { Color::Rgb { r: 4, g: 0, b: 12 } };
-                    let bg2r = if cx + 1 < w { frame[crowd_y + 2][cx + 1].bg } else { Color::Rgb { r: 4, g: 0, b: 12 } };
-                    if cx > 0 && cx - 1 < w { frame[crowd_y + 2][cx - 1] = Cell { ch: '/', fg: pc, bg: bg2l }; }
-                    if cx + 1 < w { frame[crowd_y + 2][cx + 1] = Cell { ch: '\\', fg: pc, bg: bg2r }; }
-                }
-            }
+            let bg2l = frame[crowd_y + 2][cx - 1].bg;
+            let bg2r = frame[crowd_y + 2][cx + 1].bg;
+            frame[crowd_y + 2][cx - 1] = Cell { ch: '/', fg: pc, bg: bg2l };
+            frame[crowd_y + 2][cx + 1] = Cell { ch: '\\', fg: pc, bg: bg2r };
         }
 
         // ── Equalizer bars at the bottom ─────────────────────────────────
