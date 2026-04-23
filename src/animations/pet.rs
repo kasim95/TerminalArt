@@ -84,6 +84,35 @@ const BUNNY_YAWN: &[&str] = &[
     "        ",
 ];
 
+const PIKA_WALK1: &[&str] = &[
+    " /V__V\\ ",
+    "(o *  * o)",
+    "  ( w )  ",
+    "   | |   ",
+    "  /   \\  ",
+];
+const PIKA_WALK2: &[&str] = &[
+    " /V__V\\ ",
+    "(o *  * o)",
+    "  ( w )  ",
+    "   | |   ",
+    " _/   \\_ ",
+];
+const PIKA_SIT: &[&str] = &[
+    " /V__V\\ ",
+    "(o *  * o)",
+    "  ( w )  ",
+    " (     ) ",
+    "  ~~~~~  ",
+];
+const PIKA_YAWN: &[&str] = &[
+    " /V__V\\ ",
+    "(O *  * O)",
+    "  ( A )  ",
+    "   | |   ",
+    "  /   \\  ",
+];
+
 pub struct Pet {
     x: f64,
     dir: i32,
@@ -131,7 +160,13 @@ impl Animation for Pet {
                 if frame % 120 == 0 {
                     self.state = PetState::Sitting;
                     self.state_timer = frame + 60;
-                    self.speech = Some(("Nya~".to_string(), frame + 80));
+                    let speech_text = match self.pet_type {
+                        PetType::Cat => "Nya~",
+                        PetType::Dog => "Woof!",
+                        PetType::Bunny => "Squeak!",
+                        PetType::Pikachu => "Pika!",
+                    };
+                    self.speech = Some((speech_text.to_string(), frame + 80));
                 } else if frame % 200 == 100 {
                     self.state = PetState::Yawning;
                     self.state_timer = frame + 30;
@@ -203,13 +238,24 @@ impl Animation for Pet {
                 PetState::Sitting => BUNNY_SIT,
                 PetState::Yawning => BUNNY_YAWN,
             },
+            PetType::Pikachu => match self.state {
+                PetState::Walking => if self.anim_frame == 0 { PIKA_WALK1 } else { PIKA_WALK2 },
+                PetState::Sitting => PIKA_SIT,
+                PetState::Yawning => PIKA_YAWN,
+            },
         };
 
         let sprite_h = sprite.len();
         let pet_col = (self.x * w as f64) as usize;
         let pet_row = h.saturating_sub(sprite_h + 2);
-        let cat_color = Color::Rgb { r: 220, g: 160, b: 80 };
-        let eye_color = Color::Rgb { r: 100, g: 220, b: 100 };
+        let body_color = match self.pet_type {
+            PetType::Pikachu => Color::Rgb { r: 255, g: 220, b: 0 },
+            _ => Color::Rgb { r: 220, g: 160, b: 80 },
+        };
+        let eye_color = match self.pet_type {
+            PetType::Pikachu => Color::Rgb { r: 20, g: 20, b: 20 },
+            _ => Color::Rgb { r: 100, g: 220, b: 100 },
+        };
 
         for (dy, line) in sprite.iter().enumerate() {
             let row = pet_row + dy;
@@ -217,7 +263,13 @@ impl Animation for Pet {
             for (dx, ch) in line.chars().enumerate() {
                 let col = pet_col + dx;
                 if col >= w || ch == ' ' { continue; }
-                let color = if matches!(ch, '^'|'o'|'-'|'.'|'U'|'O'|'A') { eye_color } else { cat_color };
+                let color = if matches!(self.pet_type, PetType::Pikachu) && ch == '*' {
+                    Color::Rgb { r: 255, g: 60, b: 60 }  // Pikachu red cheeks
+                } else if matches!(ch, '^'|'o'|'O'|'-'|'.'|'U'|'A') {
+                    eye_color
+                } else {
+                    body_color
+                };
                 frame[row][col] = Cell { ch, fg: color, bg: Color::Rgb { r: 8, g: 4, b: 12 } };
             }
         }
