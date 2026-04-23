@@ -82,7 +82,7 @@ impl Animation for Snake {
         for &(dx, dy) in &dirs {
             if (dx, dy) == reverse { continue; }
             let nx = head.0 as i32 + dx; let ny = head.1 as i32 + dy;
-            if nx < 1 || nx >= gw as i32 - 1 || ny < 2 || ny >= gh as i32 - 3 { continue; }
+            if nx < 1 || nx >= gw as i32 - 1 || ny < 2 || ny >= gh as i32 - 2 { continue; }
             let nx = nx as usize; let ny = ny as usize;
             let collides = self.game.body.iter().take(body_len.saturating_sub(1)).any(|&(bx, by)| bx == nx && by == ny);
             if collides { continue; }
